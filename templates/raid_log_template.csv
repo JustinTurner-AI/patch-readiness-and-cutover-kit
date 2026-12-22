@@ -1,0 +1,5 @@
+ID,Type,Summary,Owner,Severity,Status,Mitigation / Action Plan,Target Date
+R-01,Risk,Insufficient root disk space blocks patching batch,Infra Lead,High,Open,Run preflight_check.sh 48h prior and clear stale logs/packages,YYYY-MM-DD
+A-01,Assumption,Verified backups complete prior to maintenance window,Backup Ops,Medium,Open,Confirm snapshot timestamp and restore check at Go/No-Go gate,YYYY-MM-DD
+I-01,Issue,Legacy shared credential prevents audit attribution,Security/IAM,High,In Progress,Rotate shared credential and transition to individual scoped sudo accounts,YYYY-MM-DD
+D-01,Dependency,Concurrent ERP/D365 cutover restricts reboot window,PMO/Change Lead,High,Open,Gate non-reboot patching ahead of freeze and sequence waves by tier,YYYY-MM-DD
