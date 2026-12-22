@@ -1,0 +1,86 @@
+---
+
+#### File 2: `scripts/preflight_check.sh`
+Click **Add file → Create new file**, type `scripts/preflight_check.sh` in the filename box (GitHub creates the `scripts/` folder automatically), paste this, and commit:
+
+```bash
+#!/usr/bin/env bash
+# Pre-flight readiness check for scheduled maintenance windows
+# Non-destructive: reports disk space, memory, and systemd service status.
+
+set -euo pipefail
+
+MIN_DISK_PCT=15
+SERVICES=("sshd" "cron") # Replace with target services (e.g., cups, httpd)
+
+echo "=== Maintenance Pre-Flight Check: $(hostname) ==="
+echo "Timestamp: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+echo ""
+
+# 1. Check root filesystem free space
+avail_pct=$(df -P / | awk 'NR==2 {print 100 - $5}' | tr -d '%')
+if [ "$avail_pct" -lt "$MIN_DISK_PCT" ]; then
+  echo "[FAIL] Root filesystem free space is ${avail_pct}% (minimum: ${MIN_DISK_PCT}%)"
+else
+  echo "[PASS] Root filesystem free space: ${avail_pct}%"
+fi
+
+# 2. Check available memory
+free_mem=$(free -m | awk 'NR==2 {print $7}')
+echo "[INFO] Available memory: ${free_mem} MB"
+
+# 3. Check critical services
+for svc in "${SERVICES[@]}"; do
+  if systemctl is-active --quiet "$svc" 2>/dev/null; then
+    echo "[PASS] Service active: $svc"
+  else
+    echo "[WARN] Service inactive or not found: $svc"
+  fi
+done
+
+echo ""
+echo "=== Check Complete ==="
+File 3: templates/cutover_runbook_template.md
+Click Add file → Create new file, type templates/cutover_runbook_template.md, paste this, and commit:
+
+Markdown
+# Maintenance / Cutover Runbook Template
+
+- **Change Ticket / ID:** CHG-XXXX
+- **Window (Start – End):** YYYY-MM-DD HH:MM – HH:MM TZ
+- **Change Lead:** [Name]
+- **Target Systems / Scope:** [e.g., App Tier, Identity/LDAP, Print Services]
+- **Freeze / SOX Approval:** [ ] Approved / [ ] N/A
+
+---
+
+## 1. Go / No-Go Gate (T-24 Hours)
+- [ ] Pre-flight readiness script executed on all target hosts (`preflight_check.sh`)
+- [ ] Full, verified backups confirmed (restorable snapshot/export)
+- [ ] Downstream dependency owners notified (DB, Storage, Security, App Ops)
+- [ ] Rollback procedure peer-reviewed and time-boxed inside the window
+
+## 2. Execution Schedule
+| Step | Time (TZ) | Action | Owner | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | HH:MM | Confirm monitoring alerts muted / maintenance mode on | Ops | [ ] |
+| 2 | HH:MM | Capture pre-change baseline (services, ports, configs) | Eng | [ ] |
+| 3 | HH:MM | Execute primary change / patching batch | Eng | [ ] |
+| 4 | HH:MM | Reboot (if required) and verify host return | Eng | [ ] |
+| 5 | HH:MM | Post-change functional smoke test | App/Biz | [ ] |
+| 6 | HH:MM | Re-enable monitoring & close maintenance window | Ops | [ ] |
+
+## 3. Rollback Triggers & Procedure
+**Trigger rollback if any of the following occur:**
+- Critical service fails to recover within **15 minutes** of change completion
+- Error rate spikes above baseline during smoke testing
+- Insufficient window remaining to complete validation before business hours
+
+**Rollback Steps:**
+1. Halt remaining batch/wave immediately.
+2. Revert configuration / restore snapshot from T-24 verified backup.
+3. Re-run smoke test and notify Change Lead + stakeholders.
+
+## 4. Sign-Off
+- **Technical Validation:** ____________________  Time: ________
+- **Business / App Sign-Off:** _________________  Time: ________
