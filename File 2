@@ -1,0 +1,42 @@
+---
+
+#### File 2: `scripts/preflight_check.sh`
+Click **Add file → Create new file**, type `scripts/preflight_check.sh` in the filename box (GitHub creates the `scripts/` folder automatically), paste this, and commit:
+
+```bash
+#!/usr/bin/env bash
+# Pre-flight readiness check for scheduled maintenance windows
+# Non-destructive: reports disk space, memory, and systemd service status.
+
+set -euo pipefail
+
+MIN_DISK_PCT=15
+SERVICES=("sshd" "cron") # Replace with target services (e.g., cups, httpd)
+
+echo "=== Maintenance Pre-Flight Check: $(hostname) ==="
+echo "Timestamp: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+echo ""
+
+# 1. Check root filesystem free space
+avail_pct=$(df -P / | awk 'NR==2 {print 100 - $5}' | tr -d '%')
+if [ "$avail_pct" -lt "$MIN_DISK_PCT" ]; then
+  echo "[FAIL] Root filesystem free space is ${avail_pct}% (minimum: ${MIN_DISK_PCT}%)"
+else
+  echo "[PASS] Root filesystem free space: ${avail_pct}%"
+fi
+
+# 2. Check available memory
+free_mem=$(free -m | awk 'NR==2 {print $7}')
+echo "[INFO] Available memory: ${free_mem} MB"
+
+# 3. Check critical services
+for svc in "${SERVICES[@]}"; do
+  if systemctl is-active --quiet "$svc" 2>/dev/null; then
+    echo "[PASS] Service active: $svc"
+  else
+    echo "[WARN] Service inactive or not found: $svc"
+  fi
+done
+
+echo ""
+echo "=== Check Complete ==="
